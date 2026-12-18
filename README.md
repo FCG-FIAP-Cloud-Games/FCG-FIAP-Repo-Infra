@@ -1,538 +1,107 @@
-# ☁️ FCG — Infrastructure Repository
+# FIAP Cloud Games · Infraestrutura da fase 3
 
-Repositório responsável pela infraestrutura e execução integrada dos microsserviços da plataforma **FIAP Cloud Games (FCG)**.
+Este repositório reúne o ambiente local que o grupo usa para testar as quatro APIs e a preparação para a AWS. O [card #81](https://github.com/gapima/FCG/issues/81) organiza essa base. A configuração do Terraform começa no [#76](https://github.com/gapima/FCG/issues/76).
 
-Este projeto centraliza os recursos necessários para executar e integrar os microsserviços da plataforma, incluindo bancos de dados, mensageria, configurações compartilhadas e mecanismos de comunicação entre serviços.
-
-A infraestrutura disponibiliza duas estratégias de execução:
-
-- **Docker Compose:** execução local integrada para desenvolvimento, demonstrações e testes.
-- **Kubernetes:** implantação e gerenciamento dos microsserviços em um cluster Kubernetes.
-
-Os microsserviços possuem seus próprios repositórios, responsabilidades, bancos de dados e ciclos de evolução. Este repositório é responsável por disponibilizar o ambiente necessário para que eles funcionem de maneira integrada.
-
----
-
-## 🏗️ Arquitetura da infraestrutura
-
-A plataforma utiliza uma arquitetura baseada em microsserviços, com comunicação assíncrona através do RabbitMQ e persistência independente por domínio.
-
-### Microsserviços
-
-| Microsserviço | Responsabilidade |
-|---|---|
-| **UsersAPI** | Gerenciamento de usuários, autenticação e autorização. |
-| **CatalogAPI** | Gerenciamento do catálogo, pedidos e biblioteca de jogos. |
-| **PaymentsAPI** | Processamento financeiro e gerenciamento dos pagamentos. |
-| **NotificationsAPI** | Processamento e envio de notificações. |
-
-### Infraestrutura compartilhada
-
-| Componente | Responsabilidade |
-|---|---|
-| PostgreSQL | Persistência dos dados, com bancos independentes por microsserviço. |
-| RabbitMQ | Comunicação assíncrona e distribuição de eventos. |
-| Docker | Containerização dos serviços. |
-| Docker Compose | Orquestração do ambiente local. |
-| Kubernetes | Orquestração dos containers em cluster. |
-| Kustomize | Organização e aplicação dos manifests Kubernetes. |
-
-### Visão geral
+**Para começar**, escolha Compose ou Kubernetes local. Ambos usam imagens publicadas, PostgreSQL, RabbitMQ e uma caixa de entrada local. Você só precisa clonar este repositório. Nenhuma etapa deste guia exige uma conta AWS.
 
 ```mermaid
-flowchart TB
-    subgraph INFRA["FCG Infrastructure"]
-        subgraph SERVICES["Microsserviços"]
-            USERS["UsersAPI"]
-            CATALOG["CatalogAPI"]
-            PAYMENTS["PaymentsAPI"]
-            NOTIFICATIONS["NotificationsAPI"]
-        end
-
-        subgraph MESSAGING["Mensageria"]
-            RABBIT["RabbitMQ"]
-        end
-
-        subgraph DATABASE["Persistência"]
-            DB1[("Users DB")]
-            DB2[("Catalog DB")]
-            DB3[("Payments DB")]
-            DB4[("Notifications DB")]
-        end
-
-        USERS <--> RABBIT
-        CATALOG <--> RABBIT
-        PAYMENTS <--> RABBIT
-        NOTIFICATIONS <--> RABBIT
-
-        USERS --> DB1
-        CATALOG --> DB2
-        PAYMENTS --> DB3
-        NOTIFICATIONS --> DB4
-    end
+flowchart LR
+    U[Users] -->|cadastro| R[RabbitMQ]
+    C[Catalog] -->|pedido| R
+    R --> P[Payments]
+    P -->|resultado| R
+    R --> C
+    R --> N[Notifications]
+    N -->|SMTP local| M[Mailpit]
+    C -. chaves públicas no Kubernetes .-> U
 ```
 
-Cada microsserviço possui seu próprio banco de dados, evitando compartilhamento de tabelas e dependências diretas entre os domínios.
+Cada API tem seu próprio banco no mesmo servidor PostgreSQL. As mensagens do laboratório ficam no [Mailpit](https://mailpit.axllent.org/docs/install/docker/). Use dados fictícios, pois a caixa de entrada é compartilhada no ambiente local.
 
----
+## 1. Preparar a máquina
 
-## 📁 Estrutura do repositório
+Use PowerShell na raiz do repositório e Docker Desktop com containers Linux. Para Kubernetes, habilite o cluster local e instale o kubectl. Execute uma vez por clone.
 
-```text
-FCG-FIAP-Repo-Infra/
-│
-├── docker-compose/
-│   ├── docker-compose.yml
-│   ├── .env
-│   ├── init-db/
-│   │   └── 01-create-databases.sh
-│   └── rabbitmq/
-│       └── create-bindings.sh
-│
-├── k8s/
-│   ├── kustomization.yaml
-│   │
-│   ├── namespace/
-│   │   └── namespace.yml
-│   │
-│   ├── key-vault/
-│   │   ├── configmap.yml
-│   │   ├── secrets.yml
-│   │   ├── set-notifications-secret.ps1
-│   │   └── postgres-init-script.yml
-│   │
-│   ├── postgres/
-│   │   └── postgres-deployment.yml
-│   │
-│   ├── rabbitmq/
-│   │   ├── rabbitmq-deployment.yml
-│   │   └── rabbitmq-bindings-job.yml
-│   │
-│   ├── users-api/
-│   │   └── users-api-deployment.yml
-│   │
-│   ├── catalog-api/
-│   │   └── catalog-api-deployment.yml
-│   │
-│   ├── payments-api/
-│   │   └── payments-api-deployment.yml
-│   │
-│   └── notifications-api/
-│       └── notifications-api-deployment.yml
-│
-└── README.md
+```powershell
+./scripts/preparar-local.ps1
 ```
 
-### Organização
+O [script](scripts/preparar-local.ps1) gera senhas diferentes nos arquivos locais `docker-compose/.env` e `k8s/config/.env` a partir dos modelos de cada pasta. Rodar novamente preserva os valores. Guarde esses arquivos enquanto usar os volumes. O PostgreSQL só cria os usuários na primeira inicialização de um volume vazio.
 
-- `docker-compose/`: configuração do ambiente local, variáveis, provisionamento dos bancos e bindings do RabbitMQ.
-- `k8s/namespace/`: definição do namespace da plataforma.
-- `k8s/key-vault/`: configurações compartilhadas, secrets e recursos auxiliares.
-- `k8s/postgres/`: Deployment, Service e armazenamento persistente do PostgreSQL.
-- `k8s/rabbitmq/`: Deployment, Service e configuração de bindings do RabbitMQ.
-- `k8s/*-api/`: Deployment e Service de cada microsserviço.
-- `k8s/kustomization.yaml`: centraliza os manifests utilizados pelo Kustomize.
+O projeto Compose e o namespace Kubernetes usam o nome **fcg-fase3**. Seus dados são independentes. O ambiente anterior, `fcg-demo`, fica separado. Se ele estiver rodando, escolha portas livres em `docker-compose/.env` ou mude a porta à esquerda do `:` no port-forward. Nenhum volume anterior precisa ser apagado.
 
----
+## 2A. Docker Compose
 
-# 🐳 Execução local com Docker Compose
-
-## Pré-requisitos
-
-- Docker Desktop instalado e em execução.
-- Containers Linux habilitados.
-- Docker Compose V2.
-
-Não é necessário clonar os repositórios individuais dos microsserviços nem compilar suas aplicações. As imagens são obtidas diretamente do Docker Hub.
-
-## 1. Clonar o repositório
-
-```bash
-git clone https://github.com/FCG-FIAP-Cloud-Games/FCG-FIAP-Repo-Infra.git
-
-cd FCG-FIAP-Repo-Infra
+```powershell
+docker compose -f docker-compose/docker-compose.yml config --quiet
+docker compose -f docker-compose/docker-compose.yml up -d
+docker compose -f docker-compose/docker-compose.yml ps -a
 ```
 
-## 2. Configurar variáveis de ambiente
+Aguarde o PostgreSQL, RabbitMQ e Users ficarem saudáveis. O serviço `rabbitmq-bindings` prepara as rotas uma vez e deve terminar com código **0**. Os demais continuam em execução. Teste os endereços da seção 3.
 
-Entre na pasta:
+Para parar preservando os volumes, execute `docker compose -f docker-compose/docker-compose.yml down`. A caixa do Mailpit é temporária.
 
-```bash
-cd docker-compose
+## 2B. Kubernetes local
+
+Confira se o nó está Ready e existe uma classe de armazenamento padrão para os dois volumes. O primeiro comando de montagem descarta a saída porque ela contém um Secret. Aplique o conjunto completo pelo Kustomize para incluir o namespace, os scripts e as senhas.
+
+```powershell
+kubectl --context docker-desktop get nodes
+kubectl --context docker-desktop get storageclass
+kubectl kustomize ./k8s | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "Revise a preparação local e os manifestos" }
+kubectl --context docker-desktop apply -k ./k8s
+kubectl --context docker-desktop -n fcg-fase3 wait --for=condition=Available deployment --all --timeout=300s
+kubectl --context docker-desktop -n fcg-fase3 wait --for=condition=complete job/rabbitmq-bindings --timeout=180s
+kubectl --context docker-desktop -n fcg-fase3 get pods,pvc,svc
 ```
 
-Configure o arquivo `.env` com as credenciais e parâmetros necessários.
+Na primeira inicialização, as APIs podem reiniciar enquanto o banco prepara os dados. Espere sete Deployments disponíveis, dois volumes em Bound e o Job de bindings em Complete. Se o tempo esgotar, confira os eventos com `kubectl --context docker-desktop -n fcg-fase3 get events --sort-by=.lastTimestamp`.
 
-As configurações incluem:
+Para acessar um serviço, execute a linha correspondente em um terminal separado. Encerre com Ctrl+C.
 
-- Credenciais administrativas do PostgreSQL.
-- Nome dos bancos e usuários de cada microsserviço.
-- Credenciais do RabbitMQ.
-- Portas HTTP expostas.
-- Tags das imagens Docker.
-- Configurações SMTP do NotificationsAPI.
-
-**Importante:** os valores de demonstração não devem ser utilizados em ambientes produtivos. Utilize credenciais próprias e não versione segredos reais.
-
-## 3. Inicializar a infraestrutura
-
-Na pasta `docker-compose`:
-
-```bash
-docker compose up -d
+```powershell
+kubectl --context docker-desktop -n fcg-fase3 port-forward svc/usersapi 5088:8080
+kubectl --context docker-desktop -n fcg-fase3 port-forward svc/catalogapi 5081:8080
+kubectl --context docker-desktop -n fcg-fase3 port-forward svc/paymentsapi 5082:8080
+kubectl --context docker-desktop -n fcg-fase3 port-forward svc/notifications-api 5083:80
+kubectl --context docker-desktop -n fcg-fase3 port-forward svc/mailpit 8025:8025
+kubectl --context docker-desktop -n fcg-fase3 port-forward svc/rabbitmq 15672:15672
 ```
 
-Verifique os containers:
+Para pausar o laboratório, use `kubectl --context docker-desktop -n fcg-fase3 scale deployment --all --replicas=0`. Para voltar, use `--replicas=1` e confira os serviços novamente. PostgreSQL e as chaves do Users usam volumes persistentes. O RabbitMQ no Kubernetes é temporário. Após recriar o broker, recrie também o Job de bindings concluído para restabelecer as rotas. Excluir o namespace pode apagar os dados persistentes.
 
-```bash
-docker compose ps -a
-```
+## 3. Conferir o resultado
 
-O Docker Compose inicia:
+| Serviço | Endereço padrão | Verificação |
+|---|---|---|
+| [Users](https://github.com/FCG-FIAP-Cloud-Games/FCG.UsersAPI) | [Saúde](http://localhost:5088/health) | [Chaves públicas](http://localhost:5088/.well-known/jwks.json) com ao menos uma chave |
+| [Catalog](https://github.com/FCG-FIAP-Cloud-Games/FCG.CatalogAPI) | [Saúde](http://localhost:5081/health) | Resposta HTTP 200 |
+| [Payments](https://github.com/FCG-FIAP-Cloud-Games/FCG.PaymentsAPI) | [Saúde](http://localhost:5082/health) | Resposta HTTP 200 |
+| [Notifications](https://github.com/FCG-FIAP-Cloud-Games/FCG.NotificationsAPI) | [Saúde](http://localhost:5083/health) | Resposta HTTP 200 |
+| RabbitMQ | [Gerenciamento](http://localhost:15672) | Use RABBITMQ_USER e RABBITMQ_PASSWORD do ambiente escolhido |
+| Mailpit | [Caixa local](http://localhost:8025) | Confira a mensagem após cadastrar um usuário fictício |
 
-- UsersAPI
-- CatalogAPI
-- PaymentsAPI
-- NotificationsAPI
-- PostgreSQL
-- RabbitMQ
-- RabbitMQ Bindings
+Um retorno 200 mostra que a API responde. Para testar a integração, cadastre um usuário fictício no Swagger do Users e procure a nova mensagem no Mailpit. O SMTP é interno. Não são necessárias credenciais de e-mail.
 
-Na primeira inicialização com volumes vazios, os bancos e usuários são provisionados automaticamente. As aplicações responsáveis também preparam suas próprias estruturas de dados.
+## 4. Onde alterar
 
-Não é necessário executar migrations manualmente para o fluxo de demonstração configurado.
-
-## 4. Acessar os serviços
-
-| Serviço | Endereço |
+| Caminho | Responsabilidade |
 |---|---|
-| UsersAPI | http://localhost:5088/swagger |
-| CatalogAPI | http://localhost:5081/swagger |
-| PaymentsAPI | http://localhost:5082/swagger |
-| NotificationsAPI | http://localhost:5083/swagger |
-| RabbitMQ Management | http://localhost:15672 |
-
-O acesso ao painel do RabbitMQ utiliza as credenciais configuradas no `.env`.
-
-## 5. Verificar logs
-
-Para consultar os logs dos microsserviços:
-
-```bash
-docker compose logs --tail 80 usersapi catalogapi paymentsapi notificationsapi
-```
-
-Para acompanhar os logs em tempo real:
-
-```bash
-docker compose logs -f
-```
-
-## 6. Reiniciar ou parar a infraestrutura
-
-Parar os containers:
-
-```bash
-docker compose down
-```
-
-Subir novamente:
-
-```bash
-docker compose up -d
-```
-
-O comando `docker compose down`, sem `-v`, preserva os volumes persistentes.
-
-**Atenção:** evite utilizar `docker compose down -v` em ambientes com dados que precisam ser preservados, pois isso remove os volumes associados ao Compose.
-
-## 7. Atualizar as imagens
-
-Depois de atualizar as tags das imagens no `.env`:
-
-```bash
-docker compose pull
-
-docker compose up -d
-
-docker compose ps -a
-```
-
-O Docker irá baixar as novas versões e recriar os containers quando necessário.
-
----
-
-# ☸️ Execução com Kubernetes
-
-A infraestrutura Kubernetes permite executar todas as APIs do projeto em conjunto, utilizando PostgreSQL e RabbitMQ compartilhados.
-
-Toda a configuração está centralizada na pasta `k8s/`, utilizando Kustomize para facilitar a inicialização e gerenciamento dos recursos.
-
-### Pré-requisitos
-
-- Docker Desktop com Kubernetes habilitado ou outro cluster Kubernetes disponível.
-- `kubectl` instalado e configurado.
-- Acesso ao cluster Kubernetes.
-
-Verifique se o cluster está funcionando:
-
-```bash
-kubectl cluster-info
-kubectl get nodes
-```
-
-### 1. Iniciar toda a infraestrutura
-
-Na raiz do repositório, execute:
-
-```bash
-kubectl apply -k ./k8s
-```
-
-Esse comando aplica todos os recursos definidos no `kustomization.yaml`, incluindo:
-
-- PostgreSQL;
-- RabbitMQ;
-- Users API;
-- Catalog API;
-- Payments API;
-- Notifications API;
-- ConfigMaps, Secrets e demais configurações necessárias.
-
-Não é necessário executar os manifests individualmente.
-
-### 2. Verificar a inicialização
-
-Consultar todos os recursos do projeto:
-
-```bash
-kubectl get all -n fcg-demo
-```
-
-Consultar os Pods:
-
-```bash
-kubectl get pods -n fcg-demo
-```
-
-Acompanhar a inicialização em tempo real:
-
-```bash
-kubectl get pods -n fcg-demo -w
-```
-
-Consultar os Deployments:
-
-```bash
-kubectl get deployments -n fcg-demo
-```
-
-Consultar os Services:
-
-```bash
-kubectl get services -n fcg-demo
-```
-
-Consultar também os volumes persistentes:
-
-```bash
-kubectl get pvc -n fcg-demo
-```
-
-Aguarde até que os Pods estejam com status `Running` e os containers estejam `Ready`.
-
-### 3. Acessar as APIs e o RabbitMQ
-
-Para acessar os serviços localmente, utilize `kubectl port-forward`.
-
-Abra um terminal separado para cada comando e mantenha os processos em execução.
-
-**Users API**
-
-```bash
-kubectl port-forward svc/usersapi 5088:8080 -n fcg-demo
-```
-
-Swagger: http://localhost:5088/swagger
-
-**Catalog API**
-
-```bash
-kubectl port-forward svc/catalogapi 5081:8080 -n fcg-demo
-```
-
-Swagger: http://localhost:5081/swagger
-
-**Payments API**
-
-```bash
-kubectl port-forward svc/paymentsapi 5082:8080 -n fcg-demo
-```
-
-Swagger: http://localhost:5082/swagger
-
-**Notifications API**
-
-```bash
-kubectl port-forward svc/notifications-api 5083:80 -n fcg-demo
-```
-
-Swagger: http://localhost:5083/swagger
-
-**RabbitMQ Management**
-
-```bash
-kubectl port-forward svc/rabbitmq 15672:15672 -n fcg-demo
-```
-
-Painel: http://localhost:15672
-
-Utilize as credenciais definidas no arquivo de Secrets do ambiente local.
-
-### 4. Consultar logs
-
-Para acompanhar os logs de uma API:
-
-```bash
-kubectl logs -f deployment/usersapi -n fcg-demo
-kubectl logs -f deployment/catalogapi -n fcg-demo
-kubectl logs -f deployment/paymentsapi -n fcg-demo
-kubectl logs -f deployment/notifications-api -n fcg-demo
-```
-
-Logs do RabbitMQ:
-
-```bash
-kubectl logs -f deployment/rabbitmq -n fcg-demo
-```
-
-Consultar os eventos do namespace:
-
-```bash
-kubectl get events -n fcg-demo --sort-by=.lastTimestamp
-```
-
-### 5. Reiniciar os serviços
-
-Para reiniciar todos os Deployments:
-
-```bash
-kubectl rollout restart deployment -n fcg-demo
-```
-
-Acompanhar a atualização:
-
-```bash
-kubectl get pods -n fcg-demo -w
-```
-
-Para reiniciar apenas uma API:
-
-```bash
-kubectl rollout restart deployment/usersapi -n fcg-demo
-```
-
-### 6. Atualizar a infraestrutura
-
-Após atualizar as imagens ou configurações dos manifests, execute novamente:
-
-```bash
-kubectl apply -k ./k8s
-```
-
-O Kubernetes aplicará as alterações necessárias.
-
-### 7. Parar a infraestrutura
-
-Para interromper todos os serviços sem remover os dados persistidos:
-
-```bash
-kubectl scale deployment --all --replicas=0 -n fcg-demo
-```
-
-Para iniciar novamente:
-
-```bash
-kubectl scale deployment --all --replicas=1 -n fcg-demo
-```
-
-**Atenção:** para remover completamente os recursos, incluindo os volumes persistentes, utilize:
-
-```bash
-kubectl delete -k ./k8s
-```
-
-Esse último comando pode excluir os dados do PostgreSQL e as chaves persistidas dos usuários, dependendo da política de retenção do cluster. Utilize somente quando desejar remover completamente o ambiente.
-
-# 🗄️ Persistência e isolamento dos bancos
-
-A infraestrutura utiliza PostgreSQL como servidor relacional compartilhado, mas mantém bancos e usuários separados para cada microsserviço.
-
-| Microsserviço | Banco de dados |
+| [docker-compose](docker-compose/docker-compose.yml) | Serviços, imagens, portas e volumes do Compose |
+| [k8s](k8s/kustomization.yaml) | Entrada única do Kubernetes local, configurações e serviços |
+| [Inicialização do PostgreSQL](k8s/init-db/01-create-databases.sh) e [rotas RabbitMQ](k8s/rabbitmq/create-bindings.sh) | Scripts compartilhados pelos dois ambientes. O Compose monta os arquivos e o Kustomize gera os ConfigMaps |
+| [Users](k8s/users-api/README.md) e [Catalog](k8s/catalog-api/README.md) | Persistência e distribuição das chaves públicas |
+| [terraform](terraform/README.md) | Organização proposta para a infraestrutura compartilhada da AWS |
+
+## 5. O que continua durante a migração
+
+| Componente | Quando rever |
 |---|---|
-| UsersAPI | Banco exclusivo de Users |
-| CatalogAPI | Banco exclusivo de Catalog |
-| PaymentsAPI | Banco exclusivo de Payments |
-| NotificationsAPI | Banco exclusivo de Notifications |
+| RabbitMQ e bindings | Após validar publicação, consumo, repetição e recuperação de falhas na nova mensageria. O uso de SNS ainda depende do grupo |
+| NotificationsAPI e Mailpit | Após validar o acionamento da Lambda por mensagem e o resultado do envio. O código e a infraestrutura da função ficam no repositório dela |
+| PostgreSQL e volumes | Quando houver decisão de hospedagem e um teste de persistência e recuperação dos dados |
+| Compose e Kubernetes local | Manter enquanto tiverem uso nos testes. Se o grupo escolher EKS, adaptar armazenamento, acesso, rede e segredos antes da implantação |
 
-Essa abordagem mantém o isolamento dos domínios, mesmo quando os serviços utilizam a mesma instância PostgreSQL.
-
-As migrations e alterações de tabelas são responsabilidade dos respectivos microsserviços.
-
-A infraestrutura provisiona os bancos e usuários, mas não deve gerenciar diretamente as estruturas internas das aplicações.
-
----
-
-# 🔐 Configuração e segurança
-
-As configurações são divididas em dois grupos:
-
-**Configurações não sensíveis:**
-
-- Portas.
-- Nomes de bancos.
-- Endpoints internos.
-- Configurações de ambiente.
-- Parâmetros de execução.
-
-**Informações sensíveis:**
-
-- Senhas dos bancos.
-- Credenciais do RabbitMQ.
-- Credenciais SMTP.
-- Chaves privadas e outros segredos de autenticação.
-
-No Docker Compose, as configurações são centralizadas no `.env`.
-
-No Kubernetes, são utilizadas ConfigMaps e Secrets.
-
-Os valores presentes nos arquivos de demonstração devem ser substituídos por credenciais próprias antes de qualquer implantação fora do ambiente local.
-
----
-
-# 🔗 Repositórios dos microsserviços
-
-Cada aplicação possui seu próprio repositório e documentação.
-
-| Projeto | Repositório |
-|---|---|
-| UsersAPI | [FCG.UsersAPI](https://github.com/FCG-FIAP-Cloud-Games/FCG.UsersAPI) |
-| CatalogAPI | [FCG.CatalogAPI](https://github.com/FCG-FIAP-Cloud-Games/FCG.CatalogAPI) |
-| PaymentsAPI | [FCG.PaymentsAPI](https://github.com/FCG-FIAP-Cloud-Games/FCG.PaymentsAPI) |
-| NotificationsAPI | [FCG.NotificationsAPI](https://github.com/FCG-FIAP-Cloud-Games/FCG.NotificationsAPI) |
-
-A infraestrutura é responsável pela execução integrada dessas aplicações, enquanto cada repositório mantém suas próprias regras de negócio, implementação e testes.
-
----
-
-# 🎓 Contexto acadêmico
-
-Projeto desenvolvido como parte do **Tech Challenge da Pós-Graduação em Arquitetura de Sistemas .NET da FIAP**.
-
-O objetivo é demonstrar a aplicação prática de conceitos de arquitetura de microsserviços, containerização, orquestração, comunicação assíncrona, isolamento de dados e infraestrutura distribuída.
-
----
-
-**FCG Infrastructure — FIAP Cloud Games**
-
-*Infraestrutura centralizada para execução e integração dos microsserviços.*
+**Limite de uso** — Os manifestos atuais ativam recursos de demonstração. Use apenas em laboratório local. Não publique arquivos `.env`, saídas completas de `docker compose config`, manifestos renderizados ou estados do Terraform.

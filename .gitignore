@@ -1,1 +1,28 @@
+# IDE e configuração local
 .vs/
+.env
+.env.*
+!.env.example
+.aws/
+*.pem
+*.pfx
+k8s/key-vault/*secrets.yml
+k8s/config/*secrets.yml
+
+# Terraform: o lock de versões deve ser versionado
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+*.tfplan.*
+tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc

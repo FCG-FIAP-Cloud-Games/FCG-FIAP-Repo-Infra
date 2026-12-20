@@ -1,0 +1,63 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../k8s
+
+# Credenciais próprias do EKS, geradas fora do Git.
+secretGenerator:
+  - name: fcg-secrets
+    behavior: replace
+    envs:
+      - .env
+
+# Laboratório de um nó. Os diretórios pertencem ao disco preparado pelo Terraform.
+patches:
+  - target:
+      kind: PersistentVolumeClaim
+      name: postgres-pvc|users-jwt-pvc
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: descartado
+  - target:
+      kind: Deployment
+      name: postgres
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: postgres
+      spec:
+        template:
+          spec:
+            volumes:
+              - name: postgres-storage
+                persistentVolumeClaim: null
+                hostPath:
+                  path: /var/lib/fcg/postgres
+                  type: Directory
+  - target:
+      kind: Deployment
+      name: usersapi
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: usersapi
+      spec:
+        template:
+          spec:
+            volumes:
+              - name: users-jwt-storage
+                persistentVolumeClaim: null
+                hostPath:
+                  path: /var/lib/fcg/users
+                  type: Directory
+  - target:
+      kind: Deployment|Job
+    patch: |-
+      - op: add
+        path: /spec/template/spec/automountServiceAccountToken
+        value: false

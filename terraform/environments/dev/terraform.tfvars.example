@@ -1,0 +1,17 @@
+# Copie para terraform.tfvars e confira a conta pelo STS.
+account_id  = "000000000000"
+region      = "us-east-1"
+environment = "lab"
+owner       = "aluno"
+
+# Primeiro rode o teste do console com a Lambda desligada.
+enable_probe = false
+# Para o Academy, informe o ARN da role de execução permitida pelo curso.
+# probe_role_arn = "arn:aws:iam::000000000000:role/LabRole"
+
+# Ative apenas com permissão de criar roles e políticas.
+manage_iam = false
+# runtime_roles = { users = "RoleUsers", catalog = "RoleCatalog", payments = "RolePayments", notifications = "RoleNotifications", test = "RoleTest" }
+
+# Orçamento mensal da conta inteira, opcional em contas restritas.
+# budget = { usd = 5, emails = ["responsavel@example.invalid"] }

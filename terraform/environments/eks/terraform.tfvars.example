@@ -1,0 +1,7 @@
+# Copie como terraform.tfvars. Use os valores da sua sessão, sem credenciais.
+account_id  = "123456789012"
+operator_ip = "192.0.2.1"
+
+# Ajuste se a conta oferecer perfis com outros nomes.
+cluster_role = "LabEksClusterRole"
+node_role    = "LabEksNodeRole"

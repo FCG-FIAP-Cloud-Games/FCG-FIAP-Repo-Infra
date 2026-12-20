@@ -4,6 +4,10 @@
 *.yaml text eol=lf
 *.md text eol=lf
 .env text eol=lf
+*.cs text eol=lf
+*.csproj text eol=lf
+*.slnx text eol=lf
+*.json text eol=lf
 *.tf text eol=lf
 *.hcl text eol=lf
 .env.example text eol=lf

@@ -1,0 +1,9 @@
+# Somente para um diretório limpo de integração com bucket já existente.
+terraform {
+  backend "s3" {
+    encrypt = true
+    use_lockfile = true
+    key = "messaging/terraform.tfstate"
+    workspace_key_prefix = "fcg"
+  }
+}

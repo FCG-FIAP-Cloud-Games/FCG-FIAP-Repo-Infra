@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="tools/FCG.Messaging.TestClient/FCG.Messaging.TestClient.csproj" />
+  <Project Path="tools/FCG.QueueProbe/FCG.QueueProbe.csproj" />
+  <Project Path="tests/FCG.Messaging.Tests/FCG.Messaging.Tests.csproj" />
+</Solution>

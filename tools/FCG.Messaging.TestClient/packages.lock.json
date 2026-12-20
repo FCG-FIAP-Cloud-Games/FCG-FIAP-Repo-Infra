@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "AWSSDK.SecurityToken": {
+        "type": "Direct",
+        "requested": "[4.1.100, )",
+        "resolved": "4.1.100",
+        "contentHash": "UCf29neymVnq/P/yEZ4XmWHBE+l3xPMwIRlgeIr7VS1qbdSasQLLwUfOBL+UX7TRNlDWjYNh25W+/uiHhKRJGQ==",
+        "dependencies": {
+          "AWSSDK.Core": "[4.1.100, 5.0.0)"
+        }
+      },
+      "AWSSDK.SimpleNotificationService": {
+        "type": "Direct",
+        "requested": "[4.1.100, )",
+        "resolved": "4.1.100",
+        "contentHash": "u4njseqTSgwAi4lBquX8UooVLUDO1/xhjeFufd2OTCRduigPiBjbTClz5j4YpiApRu+egcmYSIZRD/5v8vSdWQ==",
+        "dependencies": {
+          "AWSSDK.Core": "[4.1.100, 5.0.0)"
+        }
+      },
+      "AWSSDK.SQS": {
+        "type": "Direct",
+        "requested": "[4.1.100, )",
+        "resolved": "4.1.100",
+        "contentHash": "10DGalnJ3P3Bs9UQNIllviGYe9AAWNfcGRDCR1lzv2u3FRCHXtXOuayk76cqslFTVunRTqH545HTxk6AVL9Ijw==",
+        "dependencies": {
+          "AWSSDK.Core": "[4.1.100, 5.0.0)"
+        }
+      },
+      "AWSSDK.Core": {
+        "type": "Transitive",
+        "resolved": "4.1.100",
+        "contentHash": "wxD2Nvym47/wPcUzMRljyO/N27sJmNU7zJnxRMdFbNLboP8yxbFscFS2J97gabsQNSSHT1Hp8TAT1dCZfF1Syw==",
+        "dependencies": {
+          "AWSSDK.Extensions.Numerics": "[4.1.100, 5.0.0)",
+          "System.IO.Hashing": "11.0.0"
+        }
+      },
+      "AWSSDK.Extensions.Numerics": {
+        "type": "Transitive",
+        "resolved": "4.1.100",
+        "contentHash": "NrBfkUSdDNYI3HmFqPiK0RDVbEnTaXiu29JIPUCqftLhLxaFAy1DaZCzSMQeMSYPI22u+C6mUW6GVOSp7L+lRA=="
+      },
+      "System.IO.Hashing": {
+        "type": "Transitive",
+        "resolved": "11.0.0",
+        "contentHash": "U+Bv2qCYt6eONi+arSP0QIp4uTO6os6uceBsqiAwruZ+Wo2HrRhO/0tj38M9URJtS+4DhAtT3ka2TGNFYsnhyQ=="
+      }
+    }
+  }
+}

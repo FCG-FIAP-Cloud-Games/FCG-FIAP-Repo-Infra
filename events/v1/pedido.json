@@ -1,0 +1,11 @@
+{
+  "EventId": "150c67d8-db54-4536-b8fa-56ff17b0ccca",
+  "CorrelationId": "cd88de89-e859-40d5-b744-49f5578dab26",
+  "OccurredAt": "2026-12-18T12:01:00Z",
+  "Version": 1,
+  "UserId": "88035ae8-02da-4a8b-a2b0-9d5a170915e7",
+  "OrderId": "def3039b-8e38-48ae-994c-19be4d48cf12",
+  "GameId": "48100f68-a7d6-4209-9cb4-451f41e539e2",
+  "Price": 59.9,
+  "Currency": "BRL"
+}

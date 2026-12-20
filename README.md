@@ -1,65 +1,58 @@
-# FIAP Cloud Games · Infraestrutura da fase 3
+# FIAP Cloud Games | Infraestrutura da fase 3
 
-Este repositório reúne o ambiente local que o grupo usa para testar as quatro APIs e a preparação para a AWS. O [card #81](https://github.com/gapima/FCG/issues/81) organiza essa base. A configuração do Terraform começa no [#76](https://github.com/gapima/FCG/issues/76).
+Para rodar as quatro APIs na sua máquina, comece pelo **Docker Compose**. As imagens atuais usam PostgreSQL, RabbitMQ e Mailpit. A mensageria SNS/SQS é um ambiente separado enquanto os serviços migram. Subir o Compose ou o EKS não conecta as APIs à AWS automaticamente.
 
-**Para começar**, escolha Compose ou Kubernetes local. Ambos usam imagens publicadas, PostgreSQL, RabbitMQ e uma caixa de entrada local. Você só precisa clonar este repositório. Nenhuma etapa deste guia exige uma conta AWS.
+| Objetivo | Onde começar |
+|---|---|
+| Rodar a aplicação localmente | Passos abaixo, sem conta AWS |
+| Adaptar uma API ao SNS/SQS | [Contratos e exemplos de eventos](docs/contratos.md) |
+| Validar a mensageria ou criar um laboratório | [Terraform e Lambda de teste](terraform/README.md) |
+| Implantar as imagens no Kubernetes da AWS | [EKS](docs/eks.md) |
 
-```mermaid
-flowchart LR
-    U[Users] -->|cadastro| R[RabbitMQ]
-    C[Catalog] -->|pedido| R
-    R --> P[Payments]
-    P -->|resultado| R
-    R --> C
-    R --> N[Notifications]
-    N -->|SMTP local| M[Mailpit]
-    C -. chaves públicas no Kubernetes .-> U
-```
+Para verificar os arquivos AWS sem iniciar o Lab, use `./scripts/validar.ps1` para a mensageria e `./scripts/eks.ps1 validar` para o cluster. Os pré-requisitos de cada comando estão nos respectivos guias.
 
-Cada API tem seu próprio banco no mesmo servidor PostgreSQL. As mensagens do laboratório ficam no [Mailpit](https://mailpit.axllent.org/docs/install/docker/). Use dados fictícios, pois a caixa de entrada é compartilhada no ambiente local.
+## Docker Compose
 
-## 1. Preparar a máquina
-
-Use PowerShell na raiz do repositório e Docker Desktop com containers Linux. Para Kubernetes, habilite o cluster local e instale o kubectl. Execute uma vez por clone.
+Use Docker Desktop com containers Linux e Compose v2. Abra o PowerShell na raiz do repositório.
 
 ```powershell
 ./scripts/preparar-local.ps1
-```
-
-O [script](scripts/preparar-local.ps1) gera senhas diferentes nos arquivos locais `docker-compose/.env` e `k8s/config/.env` a partir dos modelos de cada pasta. Rodar novamente preserva os valores. Guarde esses arquivos enquanto usar os volumes. O PostgreSQL só cria os usuários na primeira inicialização de um volume vazio.
-
-O projeto Compose e o namespace Kubernetes usam o nome **fcg-fase3**. Seus dados são independentes. O ambiente anterior, `fcg-demo`, fica separado. Se ele estiver rodando, escolha portas livres em `docker-compose/.env` ou mude a porta à esquerda do `:` no port-forward. Nenhum volume anterior precisa ser apagado.
-
-## 2A. Docker Compose
-
-```powershell
 docker compose -f docker-compose/docker-compose.yml config --quiet
 docker compose -f docker-compose/docker-compose.yml up -d
 docker compose -f docker-compose/docker-compose.yml ps -a
 ```
 
-Aguarde o PostgreSQL, RabbitMQ e Users ficarem saudáveis. O serviço `rabbitmq-bindings` prepara as rotas uma vez e deve terminar com código **0**. Os demais continuam em execução. Teste os endereços da seção 3.
+O primeiro comando cria `docker-compose/.env` e `k8s/config/.env` com senhas independentes. Pode rodar novamente sem sobrescrever arquivos. Preserve as senhas enquanto usar os volumes. O PostgreSQL cria os usuários e os bancos na primeira inicialização.
 
-Para parar preservando os volumes, execute `docker compose -f docker-compose/docker-compose.yml down`. A caixa do Mailpit é temporária.
+Aguarde as APIs iniciarem. O serviço `rabbitmq-bindings` configura as rotas e termina com código 0. Para investigar falhas, execute `docker compose -f docker-compose/docker-compose.yml logs --tail 50` localmente.
 
-## 2B. Kubernetes local
+| Serviço | Endereço padrão |
+|---|---|
+| Users | [Saúde](http://localhost:5088/health) · [Chaves públicas](http://localhost:5088/.well-known/jwks.json) |
+| Catalog | [Saúde](http://localhost:5081/health) |
+| Payments | [Saúde](http://localhost:5082/health) |
+| Notifications | [Saúde](http://localhost:5083/health) |
+| RabbitMQ | [Painel](http://localhost:15672) com o usuário e a senha do ambiente |
+| Mailpit | [Caixa de e-mail local](http://localhost:8025) |
 
-Confira se o nó está Ready e existe uma classe de armazenamento padrão para os dois volumes. O primeiro comando de montagem descarta a saída porque ela contém um Secret. Aplique o conjunto completo pelo Kustomize para incluir o namespace, os scripts e as senhas.
+Confira se as quatro rotas de saúde respondem com HTTP 200. Cadastre um usuário fictício pelo [Swagger do Users](http://localhost:5088/swagger) e confira o Mailpit. Se uma porta estiver ocupada, ajuste o valor no `docker-compose/.env` e recrie os serviços.
+
+Para parar e manter os volumes, use `docker compose -f docker-compose/docker-compose.yml down`. A caixa do Mailpit é temporária.
+
+## Kubernetes local (opcional)
+
+Habilite o Kubernetes do Docker Desktop e instale o kubectl. Execute `./scripts/preparar-local.ps1` se ainda não o fez. Confira o contexto, o nó e a classe de armazenamento antes de aplicar os manifestos.
 
 ```powershell
 kubectl --context docker-desktop get nodes
 kubectl --context docker-desktop get storageclass
-kubectl kustomize ./k8s | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "Revise a preparação local e os manifestos" }
 kubectl --context docker-desktop apply -k ./k8s
 kubectl --context docker-desktop -n fcg-fase3 wait --for=condition=Available deployment --all --timeout=300s
 kubectl --context docker-desktop -n fcg-fase3 wait --for=condition=complete job/rabbitmq-bindings --timeout=180s
 kubectl --context docker-desktop -n fcg-fase3 get pods,pvc,svc
 ```
 
-Na primeira inicialização, as APIs podem reiniciar enquanto o banco prepara os dados. Espere sete Deployments disponíveis, dois volumes em Bound e o Job de bindings em Complete. Se o tempo esgotar, confira os eventos com `kubectl --context docker-desktop -n fcg-fase3 get events --sort-by=.lastTimestamp`.
-
-Para acessar um serviço, execute a linha correspondente em um terminal separado. Encerre com Ctrl+C.
+Espere sete Deployments disponíveis, dois volumes em `Bound` e o Job concluído. Para acessar um serviço, use um terminal por linha e uma porta livre. Encerre o encaminhamento com Ctrl+C.
 
 ```powershell
 kubectl --context docker-desktop -n fcg-fase3 port-forward svc/usersapi 5088:8080
@@ -70,38 +63,8 @@ kubectl --context docker-desktop -n fcg-fase3 port-forward svc/mailpit 8025:8025
 kubectl --context docker-desktop -n fcg-fase3 port-forward svc/rabbitmq 15672:15672
 ```
 
-Para pausar o laboratório, use `kubectl --context docker-desktop -n fcg-fase3 scale deployment --all --replicas=0`. Para voltar, use `--replicas=1` e confira os serviços novamente. PostgreSQL e as chaves do Users usam volumes persistentes. O RabbitMQ no Kubernetes é temporário. Após recriar o broker, recrie também o Job de bindings concluído para restabelecer as rotas. Excluir o namespace pode apagar os dados persistentes.
+Se o Catalog demorar a responder, confira o Users e a rota de chaves públicas. O Catalog usa JWKS no Kubernetes e lê a chave pública pelo volume `jwt-publica` no Compose. A chave privada fica no Users.
 
-## 3. Conferir o resultado
+Para pausar, use `kubectl --context docker-desktop -n fcg-fase3 scale deployment --all --replicas=0`. Para retomar, use `--replicas=1`. Se o RabbitMQ for recriado, recrie o Job de rotas já concluído. Excluir o namespace pode apagar o banco e as chaves.
 
-| Serviço | Endereço padrão | Verificação |
-|---|---|---|
-| [Users](https://github.com/FCG-FIAP-Cloud-Games/FCG.UsersAPI) | [Saúde](http://localhost:5088/health) | [Chaves públicas](http://localhost:5088/.well-known/jwks.json) com ao menos uma chave |
-| [Catalog](https://github.com/FCG-FIAP-Cloud-Games/FCG.CatalogAPI) | [Saúde](http://localhost:5081/health) | Resposta HTTP 200 |
-| [Payments](https://github.com/FCG-FIAP-Cloud-Games/FCG.PaymentsAPI) | [Saúde](http://localhost:5082/health) | Resposta HTTP 200 |
-| [Notifications](https://github.com/FCG-FIAP-Cloud-Games/FCG.NotificationsAPI) | [Saúde](http://localhost:5083/health) | Resposta HTTP 200 |
-| RabbitMQ | [Gerenciamento](http://localhost:15672) | Use RABBITMQ_USER e RABBITMQ_PASSWORD do ambiente escolhido |
-| Mailpit | [Caixa local](http://localhost:8025) | Confira a mensagem após cadastrar um usuário fictício |
-
-Um retorno 200 mostra que a API responde. Para testar a integração, cadastre um usuário fictício no Swagger do Users e procure a nova mensagem no Mailpit. O SMTP é interno. Não são necessárias credenciais de e-mail.
-
-## 4. Onde alterar
-
-| Caminho | Responsabilidade |
-|---|---|
-| [docker-compose](docker-compose/docker-compose.yml) | Serviços, imagens, portas e volumes do Compose |
-| [k8s](k8s/kustomization.yaml) | Entrada única do Kubernetes local, configurações e serviços |
-| [Inicialização do PostgreSQL](k8s/init-db/01-create-databases.sh) e [rotas RabbitMQ](k8s/rabbitmq/create-bindings.sh) | Scripts compartilhados pelos dois ambientes. O Compose monta os arquivos e o Kustomize gera os ConfigMaps |
-| [Users](k8s/users-api/README.md) e [Catalog](k8s/catalog-api/README.md) | Persistência e distribuição das chaves públicas |
-| [terraform](terraform/README.md) | Organização proposta para a infraestrutura compartilhada da AWS |
-
-## 5. O que continua durante a migração
-
-| Componente | Quando rever |
-|---|---|
-| RabbitMQ e bindings | Após validar publicação, consumo, repetição e recuperação de falhas na nova mensageria. O uso de SNS ainda depende do grupo |
-| NotificationsAPI e Mailpit | Após validar o acionamento da Lambda por mensagem e o resultado do envio. O código e a infraestrutura da função ficam no repositório dela |
-| PostgreSQL e volumes | Quando houver decisão de hospedagem e um teste de persistência e recuperação dos dados |
-| Compose e Kubernetes local | Manter enquanto tiverem uso nos testes. Se o grupo escolher EKS, adaptar armazenamento, acesso, rede e segredos antes da implantação |
-
-**Limite de uso** — Os manifestos atuais ativam recursos de demonstração. Use apenas em laboratório local. Não publique arquivos `.env`, saídas completas de `docker compose config`, manifestos renderizados ou estados do Terraform.
+Use somente dados fictícios. Mantenha senhas, estados, planos e manifestos renderizados fora do Git.

@@ -4,13 +4,17 @@
 .env.*
 !.env.example
 .aws/
+credentials
 *.pem
 *.pfx
-k8s/key-vault/*secrets.yml
-k8s/config/*secrets.yml
+*secrets.yml
+*secrets.yaml
+*.kubeconfig
 
 # Terraform: o lock de versões deve ser versionado
 .terraform/
+*.s3.hcl
+terraform.tfstate.d/
 *.tfstate
 *.tfstate.*
 *.tfvars
@@ -26,3 +30,12 @@ override.tf.json
 *_override.tf.json
 .terraformrc
 terraform.rc
+
+# Artefatos locais da prova de mensageria
+**/bin/
+**/obj/
+.lab/
+*.zip
+TestResults/
+.terraform.tfstate.lock.info
+/terraform/environments/dev/backend.tf

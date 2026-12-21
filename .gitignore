@@ -1,1 +1,41 @@
+# IDE e configuração local
 .vs/
+.env
+.env.*
+!.env.example
+.aws/
+credentials
+*.pem
+*.pfx
+*secrets.yml
+*secrets.yaml
+*.kubeconfig
+
+# Terraform: o lock de versões deve ser versionado
+.terraform/
+*.s3.hcl
+terraform.tfstate.d/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+*.tfplan.*
+tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Artefatos locais da prova de mensageria
+**/bin/
+**/obj/
+.lab/
+*.zip
+TestResults/
+.terraform.tfstate.lock.info
+/terraform/environments/dev/backend.tf

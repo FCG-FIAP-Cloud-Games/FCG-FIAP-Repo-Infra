@@ -8,6 +8,7 @@ Para rodar as quatro APIs na sua máquina, comece pelo **Docker Compose**. As im
 | Adaptar uma API ao SNS/SQS | [Contratos e exemplos de eventos](docs/contratos.md) |
 | Validar a mensageria ou criar um laboratório | [Terraform e Lambda de teste](terraform/README.md) |
 | Implantar as imagens no Kubernetes da AWS | [EKS](docs/eks.md) |
+| Validar entrada HTTPS e integração privada do API Gateway | [EP03-01](docs/gateway-ep03-01.md) |
 
 Para verificar os arquivos AWS sem iniciar o Lab, use `./scripts/validar.ps1` para a mensageria e `./scripts/eks.ps1 validar` para o cluster. Os pré-requisitos de cada comando estão nos respectivos guias.
 

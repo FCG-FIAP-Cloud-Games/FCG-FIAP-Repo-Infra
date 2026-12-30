@@ -1,5 +1,7 @@
 <Solution>
   <Project Path="tools/FCG.Messaging.TestClient/FCG.Messaging.TestClient.csproj" />
   <Project Path="tools/FCG.QueueProbe/FCG.QueueProbe.csproj" />
+  <Project Path="src/FCG.Gateway.Authorizer/FCG.Gateway.Authorizer.csproj" />
+  <Project Path="tests/FCG.Gateway.Authorizer.UnitTests/FCG.Gateway.Authorizer.UnitTests.csproj" />
   <Project Path="tests/FCG.Messaging.Tests/FCG.Messaging.Tests.csproj" />
 </Solution>

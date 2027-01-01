@@ -7,6 +7,7 @@ Para rodar as quatro APIs na sua máquina, comece pelo **Docker Compose**. As im
 | Rodar a aplicação localmente | Passos abaixo, sem conta AWS |
 | Adaptar uma API ao SNS/SQS | [Contratos e exemplos de eventos](docs/contratos.md) |
 | Validar a mensageria ou criar um laboratório | [Terraform e Lambda de teste](terraform/README.md) |
+| Integrar a UsersAPI ao API Gateway | [Rotas, autorização e teste do módulo Terraform](terraform/modules/gateway-users/README.md) |
 | Implantar as imagens no Kubernetes da AWS | [EKS](docs/eks.md) |
 | Validar entrada HTTPS e integração privada do API Gateway | [EP03-01](docs/gateway-ep03-01.md) |
 
